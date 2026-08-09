@@ -12,3 +12,4 @@
 - UX note: use an application-owned confirmation dialog for destructive CRM actions. It is accessible, styled consistently, and avoids relying on browser-native confirmation behavior during automated verification.
 - Task verification: task mutations should invalidate the shared `crm-workspace` query so the sidebar count, dashboard metric, task list, and completion rate refresh together after a status change.
 - RLS verification: `scripts/verify-rls.mjs` creates two anonymous sessions with the public key and proved that cross-user select, update, and delete on `companies` return no rows while own-row reads succeed. The script cleans up its company rows in `finally`; anonymous Auth users remain by design.
+- Release readiness: GitHub Actions is configured to run the same lint, typecheck, test, and build commands used locally. The local `gh` session may expire independently of the Git repository; check `gh auth status` before attempting to create a remote or push.

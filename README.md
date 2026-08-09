@@ -46,6 +46,19 @@ npm.cmd run dev
 
 Windows PowerShell 环境请使用 `npm.cmd`，避免执行策略拦截 `npm.ps1`。
 
+## 发布到 GitHub 和 Vercel
+
+项目已包含 GitHub Actions 的持续检查和 Vercel 的 Vite 构建配置。完整的发布、环境变量、Supabase 回调地址和免费套餐注意事项见 [docs/deployment.md](docs/deployment.md)。
+
+部署时只配置以下浏览器可用变量：
+
+```env
+VITE_SUPABASE_URL=...
+VITE_SUPABASE_PUBLISHABLE_KEY=...
+```
+
+不要在 GitHub、Vercel 或前端代码中加入 `service_role` 密钥。Supabase Free 项目长时间未使用可能暂停，首次访问恢复时会较慢。
+
 ```bash
 npm.cmd run lint
 npm.cmd run typecheck

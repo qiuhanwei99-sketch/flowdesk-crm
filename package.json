@@ -10,6 +10,7 @@
     "typecheck": "tsc -b --pretty false",
     "test": "vitest",
     "test:run": "vitest run",
+    "verify:rls": "node scripts/verify-rls.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

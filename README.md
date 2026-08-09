@@ -2,14 +2,15 @@
 
 一个面向作品集展示的 B2B 销售客户关系管理系统，使用 React + Supabase 构建。
 
-> 当前阶段：前端交互原型。下一阶段接入 Supabase Auth、Postgres 和 RLS。
+> 当前阶段：Supabase 驱动的可用 CRM 原型，已接入 Auth、Postgres 与 RLS。
 
 ## 当前可体验内容
 
-- 销售工作台与经营指标概览
-- 客户公司、联系人、销售管道和跟进任务入口
-- 商机看板与销售阶段切换
-- 新建商机交互流程
+- 匿名演示和邮箱账号登录
+- 销售工作台与实时经营指标概览
+- 客户公司、联系人、商机和跟进任务的基础 CRUD
+- 商机阶段持久化与任务完成状态切换
+- 当前用户独立的演示数据空间
 - 响应式布局与中文 CRM 视觉界面
 
 ## 目标功能
@@ -50,15 +51,12 @@ npm.cmd run lint
 npm.cmd run typecheck
 npm.cmd run test:run
 npm.cmd run build
+npm.cmd run verify:rls
 ```
-
-## Current status
-
-The dashboard shell and authentication boundary are implemented. The next milestone connects companies, contacts, deals, activities, and tasks to the migrated Supabase tables and adds one-click demo data seeding.
 
 ## 当前状态
 
-当前已完成工作台视觉壳层和认证边界。下一阶段会把客户公司、联系人、商机、跟进活动和任务接入迁移后的 Supabase 表，并实现一键导入演示数据。
+当前已完成认证、演示数据导入、商机看板、客户公司、联系人和任务工作流。请在提交或部署前执行 `npm.cmd run verify:rls`，确认两个匿名身份之间的数据隔离仍然有效。详细说明见 [docs/security.md](docs/security.md)。
 
 ## License
 

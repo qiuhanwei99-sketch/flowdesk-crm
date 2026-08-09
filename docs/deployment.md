@@ -36,3 +36,7 @@ The included GitHub Actions workflow runs linting, type checking, tests, and pro
 - Anonymous sign-ins are useful for this portfolio demo but create permanent anonymous Auth users. Enable CAPTCHA in Supabase before sharing the public URL widely.
 - Supabase Free projects may pause after inactivity. The first request after a pause can take longer; state this clearly in the portfolio description.
 - Before a portfolio release, run `npm.cmd run verify:rls` locally and confirm GitHub Actions is green after push.
+
+## Production URL
+
+The current public demo is [https://flowdesk-crm-nine.vercel.app/](https://flowdesk-crm-nine.vercel.app/). Verify anonymous demo login after each production deployment.

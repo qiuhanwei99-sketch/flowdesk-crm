@@ -4,6 +4,13 @@
 
 > 当前阶段：Supabase 驱动的可用 CRM 原型，已接入 Auth、Postgres 与 RLS。
 
+[在线体验 Demo](https://flowdesk-crm-nine.vercel.app/) · [安全与 RLS](docs/security.md) · [部署说明](docs/deployment.md)
+
+[![GitHub stars](https://img.shields.io/github/stars/qiuhanwei99-sketch/flowdesk-crm?style=flat&label=Stars)](https://github.com/qiuhanwei99-sketch/flowdesk-crm/stargazers)
+[![GitHub Actions](https://github.com/qiuhanwei99-sketch/flowdesk-crm/actions/workflows/ci.yml/badge.svg)](https://github.com/qiuhanwei99-sketch/flowdesk-crm/actions/workflows/ci.yml)
+
+如果这个项目对你的 React、Supabase 或 CRM 学习有帮助，欢迎给仓库一个 Star；它会鼓励我持续完善这个作品集项目。
+
 ## 当前可体验内容
 
 - 匿名演示和邮箱账号登录
@@ -11,6 +18,7 @@
 - 客户公司、联系人、商机和跟进任务的基础 CRUD
 - 商机阶段持久化与任务完成状态切换
 - 当前用户独立的演示数据空间
+- 可直接访问的 [Vercel 在线 Demo](https://flowdesk-crm-nine.vercel.app/)
 - 响应式布局与中文 CRM 视觉界面
 
 ## 目标功能

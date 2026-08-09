@@ -9,3 +9,4 @@
 - Prevention rule: check CLI availability before depending on `supabase db push`; use the checked-in SQL migration as the source of truth when the CLI is unavailable.
 - Verification: once anonymous sign-ins are enabled in Supabase Authentication settings, `signInAnonymously()` succeeds and the authenticated RLS role can call `seed_demo_data()`.
 - Data-shape note: Supabase relationship selects may be typed as an array without generated database types even when the deployed foreign-key relationship returns one object. Normalize the related company name at the data-service boundary instead of making page components handle either shape.
+- UX note: use an application-owned confirmation dialog for destructive CRM actions. It is accessible, styled consistently, and avoids relying on browser-native confirmation behavior during automated verification.

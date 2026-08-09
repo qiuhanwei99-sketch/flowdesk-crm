@@ -7,6 +7,45 @@ export type CompanyOption = {
   name: string
 }
 
+export type CompanyStatus = 'lead' | 'prospect' | 'customer' | 'inactive'
+
+export type CrmCompany = CompanyOption & {
+  industry: string | null
+  website: string | null
+  phone: string | null
+  email: string | null
+  status: CompanyStatus
+}
+
+export type CompanyInput = {
+  name: string
+  industry: string
+  website: string
+  phone: string
+  email: string
+  status: CompanyStatus
+}
+
+export type CrmContact = {
+  id: string
+  fullName: string
+  jobTitle: string | null
+  email: string | null
+  phone: string | null
+  companyId: string | null
+  company: string | null
+  isPrimary: boolean
+}
+
+export type ContactInput = {
+  fullName: string
+  jobTitle: string
+  email: string
+  phone: string
+  companyId: string
+  isPrimary: boolean
+}
+
 export type CrmDeal = {
   id: string
   title: string
@@ -37,7 +76,8 @@ export type CrmTask = {
 
 export type CrmWorkspaceData = {
   displayName: string
-  companies: CompanyOption[]
+  companies: CrmCompany[]
+  contacts: CrmContact[]
   deals: CrmDeal[]
   activities: CrmActivity[]
   tasks: CrmTask[]

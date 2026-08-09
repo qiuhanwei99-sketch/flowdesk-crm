@@ -1,7 +1,25 @@
 import { supabase } from '../../lib/supabase'
-import type { CrmStage, CrmWorkspaceData } from './types'
+import type { CompanyInput, ContactInput, CrmStage, CrmWorkspaceData } from './types'
 
-type CompanyRow = { id: string; name: string }
+type CompanyRow = {
+  id: string
+  name: string
+  industry: string | null
+  website: string | null
+  phone: string | null
+  email: string | null
+  status: 'lead' | 'prospect' | 'customer' | 'inactive'
+}
+type ContactRow = {
+  id: string
+  full_name: string
+  job_title: string | null
+  email: string | null
+  phone: string | null
+  company_id: string | null
+  is_primary: boolean
+  companies: { name: string }[] | { name: string } | null
+}
 type DealRow = {
   id: string
   title: string
@@ -46,15 +64,16 @@ export async function seedDemoData() {
 
 export async function fetchWorkspaceData(): Promise<CrmWorkspaceData> {
   const database = client()
-  const [profileResult, companiesResult, dealsResult, activitiesResult, tasksResult] = await Promise.all([
+  const [profileResult, companiesResult, contactsResult, dealsResult, activitiesResult, tasksResult] = await Promise.all([
     database.from('profiles').select('display_name').single(),
-    database.from('companies').select('id, name').order('created_at'),
+    database.from('companies').select('id, name, industry, website, phone, email, status').order('created_at'),
+    database.from('contacts').select('id, full_name, job_title, email, phone, company_id, is_primary, companies(name)').order('created_at'),
     database.from('deals').select('id, title, company_id, value, stage, probability, expected_close_date, companies(name)').order('updated_at', { ascending: false }),
     database.from('activities').select('id, type, subject, occurred_at, companies(name)').order('occurred_at', { ascending: false }).limit(4),
     database.from('tasks').select('id, title, due_at, priority, status, companies(name)').order('due_at', { ascending: true }).limit(8),
   ])
 
-  const failed = [profileResult, companiesResult, dealsResult, activitiesResult, tasksResult].find((result) => result.error)
+  const failed = [profileResult, companiesResult, contactsResult, dealsResult, activitiesResult, tasksResult].find((result) => result.error)
   if (failed?.error) throw failed.error
 
   const companies = (companiesResult.data ?? []) as CompanyRow[]
@@ -72,6 +91,16 @@ export async function fetchWorkspaceData(): Promise<CrmWorkspaceData> {
   return {
     displayName: profileResult.data?.display_name ?? 'FlowDesk 用户',
     companies,
+    contacts: ((contactsResult.data ?? []) as ContactRow[]).map((contact) => ({
+      id: contact.id,
+      fullName: contact.full_name,
+      jobTitle: contact.job_title,
+      email: contact.email,
+      phone: contact.phone,
+      companyId: contact.company_id,
+      company: relatedCompanyName(contact.companies),
+      isPrimary: contact.is_primary,
+    })),
     deals,
     activities: ((activitiesResult.data ?? []) as ActivityRow[]).map((activity) => ({
       id: activity.id,
@@ -104,5 +133,53 @@ export async function createDeal(input: { ownerId: string; companyId: string; ti
     value: input.value,
     stage: input.stage,
   })
+  if (error) throw error
+}
+
+export async function createCompany(ownerId: string, input: CompanyInput) {
+  const { error } = await client().from('companies').insert({
+    owner_id: ownerId,
+    name: input.name.trim(),
+    industry: input.industry.trim() || null,
+    website: input.website.trim() || null,
+    phone: input.phone.trim() || null,
+    email: input.email.trim() || null,
+    status: input.status,
+  })
+  if (error) throw error
+}
+
+export async function updateCompany(companyId: string, input: CompanyInput) {
+  const { error } = await client().from('companies').update({
+    name: input.name.trim(), industry: input.industry.trim() || null, website: input.website.trim() || null,
+    phone: input.phone.trim() || null, email: input.email.trim() || null, status: input.status,
+  }).eq('id', companyId)
+  if (error) throw error
+}
+
+export async function deleteCompany(companyId: string) {
+  const { error } = await client().from('companies').delete().eq('id', companyId)
+  if (error) throw error
+}
+
+export async function createContact(ownerId: string, input: ContactInput) {
+  const { error } = await client().from('contacts').insert({
+    owner_id: ownerId, full_name: input.fullName.trim(), job_title: input.jobTitle.trim() || null,
+    email: input.email.trim() || null, phone: input.phone.trim() || null,
+    company_id: input.companyId || null, is_primary: input.isPrimary,
+  })
+  if (error) throw error
+}
+
+export async function updateContact(contactId: string, input: ContactInput) {
+  const { error } = await client().from('contacts').update({
+    full_name: input.fullName.trim(), job_title: input.jobTitle.trim() || null, email: input.email.trim() || null,
+    phone: input.phone.trim() || null, company_id: input.companyId || null, is_primary: input.isPrimary,
+  }).eq('id', contactId)
+  if (error) throw error
+}
+
+export async function deleteContact(contactId: string) {
+  const { error } = await client().from('contacts').delete().eq('id', contactId)
   if (error) throw error
 }

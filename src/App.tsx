@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
 import {
   BarChart3,
   Bell,
@@ -26,8 +29,8 @@ import {
 import { AuthPage } from './features/auth/AuthPage'
 import { useAuth } from './features/auth/auth-context'
 import { AuthProvider } from './features/auth/AuthProvider'
-import { createDeal, updateDealStage } from './features/crm/api'
-import { crmStages, stageLabels, type CrmDeal, type CrmStage, type CrmWorkspaceData } from './features/crm/types'
+import { createCompany, createContact, createDeal, deleteCompany, deleteContact, updateCompany, updateContact, updateDealStage } from './features/crm/api'
+import { crmStages, stageLabels, type CompanyInput, type ContactInput, type CrmCompany, type CrmContact, type CrmDeal, type CrmStage, type CrmWorkspaceData } from './features/crm/types'
 import { useCrmWorkspace } from './features/crm/useCrmWorkspace'
 import './App.css'
 
@@ -45,10 +48,14 @@ const navItems: Array<{ key: ViewKey; label: string; icon: typeof LayoutDashboar
 const previewWorkspace: CrmWorkspaceData = {
   displayName: '林然',
   companies: [
-    { id: 'preview-yuanshan', name: '远山科技' },
-    { id: 'preview-mumian', name: '木棉零售' },
-    { id: 'preview-xinghe', name: '星河教育' },
-    { id: 'preview-qinghe', name: '青禾物流' },
+    { id: 'preview-yuanshan', name: '远山科技', industry: '企业软件', website: null, phone: null, email: null, status: 'customer' },
+    { id: 'preview-mumian', name: '木棉零售', industry: '零售连锁', website: null, phone: null, email: null, status: 'prospect' },
+    { id: 'preview-xinghe', name: '星河教育', industry: '教育服务', website: null, phone: null, email: null, status: 'prospect' },
+    { id: 'preview-qinghe', name: '青禾物流', industry: '物流运输', website: null, phone: null, email: null, status: 'lead' },
+  ],
+  contacts: [
+    { id: 'preview-contact-1', fullName: '沈知远', jobTitle: '运营总监', email: 'shenzhiyuan@example.com', phone: '13800001001', companyId: 'preview-yuanshan', company: '远山科技', isPrimary: true },
+    { id: 'preview-contact-2', fullName: '陈思远', jobTitle: '客户体验负责人', email: 'chensiyuan@example.com', phone: '13800001002', companyId: 'preview-mumian', company: '木棉零售', isPrimary: true },
   ],
   deals: [
     { id: 'preview-1', title: '年度 CRM 订阅项目', companyId: 'preview-yuanshan', company: '远山科技', value: 128000, stage: 'negotiation', probability: 80, expectedCloseDate: null },
@@ -87,11 +94,23 @@ export function FlowDeskShell({
   onMoveDeal,
   onCreateDeal,
   onSignOut,
+  onCreateCompany,
+  onUpdateCompany,
+  onDeleteCompany,
+  onCreateContact,
+  onUpdateContact,
+  onDeleteContact,
 }: {
   workspace?: CrmWorkspaceData
   onMoveDeal?: (dealId: string, stage: CrmStage) => Promise<void>
   onCreateDeal?: (input: NewDealInput) => Promise<void>
   onSignOut?: () => Promise<void>
+  onCreateCompany?: (input: CompanyInput) => Promise<void>
+  onUpdateCompany?: (companyId: string, input: CompanyInput) => Promise<void>
+  onDeleteCompany?: (companyId: string) => Promise<void>
+  onCreateContact?: (input: ContactInput) => Promise<void>
+  onUpdateContact?: (contactId: string, input: ContactInput) => Promise<void>
+  onDeleteContact?: (contactId: string) => Promise<void>
 }) {
   const [activeView, setActiveView] = useState<ViewKey>('dashboard')
   const [previewDeals, setPreviewDeals] = useState<CrmDeal[]>([])
@@ -161,7 +180,14 @@ export function FlowDeskShell({
       </aside>
       {mobileNavOpen && <button className="mobile-overlay" aria-label="关闭菜单" onClick={() => setMobileNavOpen(false)} />}
       <main className="main-content"><header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="打开菜单" onClick={() => setMobileNavOpen(true)}><Menu size={20} /></button><div className="breadcrumb"><span>工作区</span><span>/</span><strong>{activeLabel}</strong></div></div><div className="topbar-actions"><label className="search-box"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索客户、商机..." /></label><button className="icon-button notification-button" aria-label="通知"><Bell size={18} /><i /></button><div className="topbar-avatar">{avatar}</div></div></header>
-        <div className="page-content">{saveError && <p className="workspace-feedback" role="alert">{saveError}</p>}{activeView === 'dashboard' && <Dashboard onNewDeal={() => setShowNewDeal(true)} deals={deals} activities={workspace.activities} tasks={workspace.tasks} companyCount={workspace.companies.length} displayName={workspace.displayName} />}{activeView === 'companies' && <EntityPlaceholder title="客户公司" icon={<Building2 size={22} />} description={`当前工作区已有 ${workspace.companies.length} 家客户公司。`} action="新建客户" />}{activeView === 'contacts' && <EntityPlaceholder title="联系人" icon={<ContactRound size={22} />} description="联系人模块将在下一阶段接入完整的创建、筛选和详情流程。" action="新建联系人" />}{activeView === 'deals' && <DealsView deals={filteredDeals} onMove={moveDeal} onNewDeal={() => setShowNewDeal(true)} />}{activeView === 'tasks' && <TasksView tasks={workspace.tasks} />}</div>
+        <div className="page-content">
+          {saveError && <p className="workspace-feedback" role="alert">{saveError}</p>}
+          {activeView === 'dashboard' && <Dashboard onNewDeal={() => setShowNewDeal(true)} deals={deals} activities={workspace.activities} tasks={workspace.tasks} companyCount={workspace.companies.length} displayName={workspace.displayName} />}
+          {activeView === 'companies' && <CompaniesView companies={workspace.companies} onCreate={onCreateCompany} onUpdate={onUpdateCompany} onDelete={onDeleteCompany} />}
+          {activeView === 'contacts' && <ContactsView contacts={workspace.contacts} companies={workspace.companies} onCreate={onCreateContact} onUpdate={onUpdateContact} onDelete={onDeleteContact} />}
+          {activeView === 'deals' && <DealsView deals={filteredDeals} onMove={moveDeal} onNewDeal={() => setShowNewDeal(true)} />}
+          {activeView === 'tasks' && <TasksView tasks={workspace.tasks} />}
+        </div>
       </main>
       {showNewDeal && <NewDealModal companies={workspace.companies} onClose={() => setShowNewDeal(false)} onCreate={createNewDeal} />}
     </div>
@@ -206,9 +232,69 @@ function TasksView({ tasks }: { tasks: CrmWorkspaceData['tasks'] }) {
   return <><section className="page-heading compact"><div><p className="eyebrow">销售执行</p><h1>跟进任务</h1><p className="muted">按照截止时间排序。</p></div><button className="primary-button"><Plus size={17} /> 新建任务</button></section><div className="task-layout"><div className="panel task-panel"><div className="panel-heading"><div><h2>我的任务</h2><p>来自当前工作区</p></div><button className="secondary-button"><Filter size={16} /> 筛选</button></div><div className="task-list">{tasks.map((task) => <div className={`task-item ${task.status === 'completed' ? 'completed' : ''}`} key={task.id}><button className="check-button" aria-label={`完成${task.title}`}>{task.status === 'completed' ? <CheckCircle2 size={21} /> : <span />}</button><div><strong>{task.title}</strong><span>{task.company ?? '未关联客户'}</span></div><div className="task-meta"><span className={task.priority === 'high' ? 'priority-high' : ''}>{task.priority === 'high' ? '高优先级' : task.priority === 'low' ? '低优先级' : '普通'}</span><time>{formatDate(task.dueAt)}</time></div></div>)}{tasks.length === 0 && <p className="muted">暂无任务</p>}</div></div><div className="panel task-side-panel"><div className="task-side-icon"><CalendarClock size={22} /></div><h2>保持跟进节奏</h2><p>每天完成 3 个高价值跟进动作，销售机会更容易持续向前。</p><div className="mini-stat"><span>任务完成率</span><strong>{tasks.length ? `${Math.round(tasks.filter((task) => task.status === 'completed').length / tasks.length * 100)}%` : '0%'}</strong></div><div className="progress-track"><div className="progress-value progress-76" /></div></div></div></>
 }
 
-function EntityPlaceholder({ title, icon, description, action }: { title: string; icon: React.ReactNode; description: string; action: string }) {
-  return <><section className="page-heading compact"><div><p className="eyebrow">客户管理</p><h1>{title}</h1><p className="muted">{description}</p></div><button className="primary-button"><Plus size={17} /> {action}</button></section><div className="empty-state panel"><div className="empty-icon">{icon}</div><h2>完整管理界面即将到来</h2><p>下一阶段会补齐创建、编辑、筛选和详情时间线；数据隔离策略已经在数据库层生效。</p></div></>
+const companySchema = z.object({
+  name: z.string().trim().min(2, '客户公司名称至少需要 2 个字符'),
+  industry: z.string(),
+  website: z.string(),
+  phone: z.string(),
+  email: z.string().trim().refine((value) => !value || z.email().safeParse(value).success, '请输入正确的邮箱地址'),
+  status: z.enum(['lead', 'prospect', 'customer', 'inactive']),
+})
+
+const contactSchema = z.object({
+  fullName: z.string().trim().min(2, '联系人姓名至少需要 2 个字符'),
+  jobTitle: z.string(),
+  email: z.string().trim().refine((value) => !value || z.email().safeParse(value).success, '请输入正确的邮箱地址'),
+  phone: z.string(),
+  companyId: z.string(),
+  isPrimary: z.boolean(),
+})
+
+const companyStatusLabels = { lead: '线索', prospect: '意向客户', customer: '正式客户', inactive: '已停用' } as const
+
+function CompaniesView({ companies, onCreate, onUpdate, onDelete }: { companies: CrmCompany[]; onCreate?: (input: CompanyInput) => Promise<void>; onUpdate?: (id: string, input: CompanyInput) => Promise<void>; onDelete?: (id: string) => Promise<void> }) {
+  const [editing, setEditing] = useState<CrmCompany | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<CrmCompany | null>(null)
+  const [error, setError] = useState('')
+  const deleteItem = async () => { if (!deleting) return; setError(''); try { await onDelete?.(deleting.id); setDeleting(null) } catch (deleteError) { setError(deleteError instanceof Error ? deleteError.message : '删除客户公司失败，请重试。') } }
+  return <><section className="page-heading compact"><div><p className="eyebrow">客户管理</p><h1>客户公司</h1><p className="muted">管理客户资料与合作阶段，共 {companies.length} 家。</p></div><button className="primary-button" onClick={() => setEditing('new')}><Plus size={17} /> 新建客户</button></section>{error && <p className="workspace-feedback" role="alert">{error}</p>}<div className="panel deals-panel"><div className="deal-table"><div className="table-header"><span>客户公司</span><span>行业</span><span>状态</span><span>联系方式</span><span>操作</span></div>{companies.map((company) => <div className="table-row" key={company.id}><strong className="deal-value">{company.name}</strong><span>{company.industry ?? '未填写'}</span><span className="stage-badge blue"><i />{companyStatusLabels[company.status]}</span><span>{company.phone ?? company.email ?? '未填写'}</span><span><button className="text-button" onClick={() => setEditing(company)}>编辑</button><button className="text-button" onClick={() => setDeleting(company)}>删除</button></span></div>)}{companies.length === 0 && <p className="muted">还没有客户公司，先新建一条记录吧。</p>}</div></div>{editing && <CompanyModal company={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onSubmit={async (input) => { if (editing === 'new') await onCreate?.(input); else await onUpdate?.(editing.id, input); setEditing(null) }} />}{deleting && <ConfirmDeleteDialog title="删除客户公司" description={`删除“${deleting.name}”会同时删除其联系人和关联商机。此操作不可撤销。`} onClose={() => setDeleting(null)} onConfirm={deleteItem} />}</>
 }
+
+function ContactsView({ contacts, companies, onCreate, onUpdate, onDelete }: { contacts: CrmContact[]; companies: CrmCompany[]; onCreate?: (input: ContactInput) => Promise<void>; onUpdate?: (id: string, input: ContactInput) => Promise<void>; onDelete?: (id: string) => Promise<void> }) {
+  const [editing, setEditing] = useState<CrmContact | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<CrmContact | null>(null)
+  const [error, setError] = useState('')
+  const deleteItem = async () => { if (!deleting) return; setError(''); try { await onDelete?.(deleting.id); setDeleting(null) } catch (deleteError) { setError(deleteError instanceof Error ? deleteError.message : '删除联系人失败，请重试。') } }
+  return <><section className="page-heading compact"><div><p className="eyebrow">客户管理</p><h1>联系人</h1><p className="muted">维护关键联系人和沟通渠道，共 {contacts.length} 位。</p></div><button className="primary-button" onClick={() => setEditing('new')}><Plus size={17} /> 新建联系人</button></section>{error && <p className="workspace-feedback" role="alert">{error}</p>}<div className="panel deals-panel"><div className="deal-table"><div className="table-header"><span>联系人</span><span>客户公司</span><span>职位</span><span>联系方式</span><span>操作</span></div>{contacts.map((contact) => <div className="table-row" key={contact.id}><strong className="deal-value">{contact.fullName}{contact.isPrimary ? ' · 主要' : ''}</strong><span>{contact.company ?? '未关联'}</span><span>{contact.jobTitle ?? '未填写'}</span><span>{contact.email ?? contact.phone ?? '未填写'}</span><span><button className="text-button" onClick={() => setEditing(contact)}>编辑</button><button className="text-button" onClick={() => setDeleting(contact)}>删除</button></span></div>)}{contacts.length === 0 && <p className="muted">还没有联系人，先新建一条记录吧。</p>}</div></div>{editing && <ContactModal contact={editing === 'new' ? undefined : editing} companies={companies} onClose={() => setEditing(null)} onSubmit={async (input) => { if (editing === 'new') await onCreate?.(input); else await onUpdate?.(editing.id, input); setEditing(null) }} />}{deleting && <ConfirmDeleteDialog title="删除联系人" description={`确定删除联系人“${deleting.fullName}”吗？此操作不可撤销。`} onClose={() => setDeleting(null)} onConfirm={deleteItem} />}</>
+}
+
+function CompanyModal({ company, onClose, onSubmit }: { company?: CrmCompany; onClose: () => void; onSubmit: (input: CompanyInput) => Promise<void> }) {
+  const [pending, setPending] = useState(false)
+  const form = useForm<CompanyInput>({ resolver: zodResolver(companySchema), defaultValues: { name: company?.name ?? '', industry: company?.industry ?? '', website: company?.website ?? '', phone: company?.phone ?? '', email: company?.email ?? '', status: company?.status ?? 'lead' } })
+  const submit = form.handleSubmit(async (input) => { setPending(true); try { await onSubmit(input) } catch (error) { form.setError('root', { message: error instanceof Error ? error.message : '保存失败，请重试。' }) } finally { setPending(false) } })
+  return <CrudModal title={company ? '编辑客户公司' : '新建客户公司'} onClose={onClose}><form onSubmit={submit}><div className="form-grid"><label>客户公司名称<input {...form.register('name')} placeholder="例如：远山科技" /></label><label>合作状态<select {...form.register('status')}>{Object.entries(companyStatusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label>所属行业<input {...form.register('industry')} placeholder="例如：企业软件" /></label><label>联系电话<input {...form.register('phone')} placeholder="例如：13800001001" /></label><label>联系邮箱<input {...form.register('email')} placeholder="例如：hello@example.com" /></label><label>官网地址<input {...form.register('website')} placeholder="https://example.com" /></label></div><FormErrors message={form.formState.errors.name?.message ?? form.formState.errors.email?.message ?? form.formState.errors.root?.message} /><ModalActions pending={pending} onClose={onClose} label="保存客户" /></form></CrudModal>
+}
+
+function ContactModal({ contact, companies, onClose, onSubmit }: { contact?: CrmContact; companies: CrmCompany[]; onClose: () => void; onSubmit: (input: ContactInput) => Promise<void> }) {
+  const [pending, setPending] = useState(false)
+  const form = useForm<ContactInput>({ resolver: zodResolver(contactSchema), defaultValues: { fullName: contact?.fullName ?? '', jobTitle: contact?.jobTitle ?? '', email: contact?.email ?? '', phone: contact?.phone ?? '', companyId: contact?.companyId ?? '', isPrimary: contact?.isPrimary ?? false } })
+  const submit = form.handleSubmit(async (input) => { setPending(true); try { await onSubmit(input) } catch (error) { form.setError('root', { message: error instanceof Error ? error.message : '保存失败，请重试。' }) } finally { setPending(false) } })
+  return <CrudModal title={contact ? '编辑联系人' : '新建联系人'} onClose={onClose}><form onSubmit={submit}><div className="form-grid"><label>联系人姓名<input {...form.register('fullName')} placeholder="例如：沈知远" /></label><label>客户公司<select {...form.register('companyId')}><option value="">暂不关联</option>{companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}</select></label><label>职位<input {...form.register('jobTitle')} placeholder="例如：运营总监" /></label><label>联系电话<input {...form.register('phone')} placeholder="例如：13800001001" /></label><label>联系邮箱<input {...form.register('email')} placeholder="例如：hello@example.com" /></label><label className="checkbox-label"><input type="checkbox" {...form.register('isPrimary')} /> 设为主要联系人</label></div><FormErrors message={form.formState.errors.fullName?.message ?? form.formState.errors.email?.message ?? form.formState.errors.root?.message} /><ModalActions pending={pending} onClose={onClose} label="保存联系人" /></form></CrudModal>
+}
+
+function ConfirmDeleteDialog({ title, description, onClose, onConfirm }: { title: string; description: string; onClose: () => void; onConfirm: () => Promise<void> }) {
+  const [pending, setPending] = useState(false)
+  const confirm = async () => { setPending(true); try { await onConfirm() } finally { setPending(false) } }
+  return <CrudModal title={title} onClose={onClose}><p className="muted">{description}</p><div className="modal-actions"><button className="secondary-button" onClick={onClose}>取消</button><button className="primary-button" disabled={pending} onClick={() => { void confirm() }}>{pending ? '删除中...' : '确认删除'}</button></div></CrudModal>
+}
+
+function CrudModal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="crud-modal-title"><div className="modal-heading"><div><p className="eyebrow">客户管理</p><h2 id="crud-modal-title">{title}</h2></div><button className="icon-button" onClick={onClose} aria-label="关闭"><X size={18} /></button></div>{children}</div></div>
+}
+
+function FormErrors({ message }: { message?: string }) { return message ? <p className="workspace-feedback" role="alert">{message}</p> : null }
+
+function ModalActions({ pending, onClose, label }: { pending: boolean; onClose: () => void; label: string }) { return <div className="modal-actions"><button type="button" className="secondary-button" onClick={onClose}>取消</button><button className="primary-button" disabled={pending}>{pending ? '保存中...' : label}</button></div> }
 
 function NewDealModal({ companies, onClose, onCreate }: { companies: CrmWorkspaceData['companies']; onClose: () => void; onCreate: (input: NewDealInput) => Promise<void> }) {
   const [title, setTitle] = useState('')
@@ -228,10 +314,16 @@ function CrmWorkspace() {
   const refresh = async () => { await queryClient.invalidateQueries({ queryKey: ['crm-workspace', session!.user.id] }) }
   const moveMutation = useMutation({ mutationFn: ({ id, stage }: { id: string; stage: CrmStage }) => updateDealStage(id, stage), onSuccess: refresh })
   const createMutation = useMutation({ mutationFn: (input: NewDealInput) => createDeal({ ...input, ownerId: session!.user.id }), onSuccess: refresh })
+  const createCompanyMutation = useMutation({ mutationFn: (input: CompanyInput) => createCompany(session!.user.id, input), onSuccess: refresh })
+  const updateCompanyMutation = useMutation({ mutationFn: ({ id, input }: { id: string; input: CompanyInput }) => updateCompany(id, input), onSuccess: refresh })
+  const deleteCompanyMutation = useMutation({ mutationFn: deleteCompany, onSuccess: refresh })
+  const createContactMutation = useMutation({ mutationFn: (input: ContactInput) => createContact(session!.user.id, input), onSuccess: refresh })
+  const updateContactMutation = useMutation({ mutationFn: ({ id, input }: { id: string; input: ContactInput }) => updateContact(id, input), onSuccess: refresh })
+  const deleteContactMutation = useMutation({ mutationFn: deleteContact, onSuccess: refresh })
 
   if (workspaceQuery.isLoading) return <main className="auth-screen"><div className="auth-card auth-loading"><div className="brand-mark"><Sparkles size={19} /></div><p>正在准备你的销售工作台...</p></div></main>
   if (workspaceQuery.isError) return <main className="auth-screen"><div className="auth-card auth-setup"><div className="auth-setup-icon"><X size={22} /></div><h1>工作台加载失败</h1><p>{workspaceQuery.error instanceof Error ? workspaceQuery.error.message : '请检查 Supabase 配置后重试。'}</p><button className="primary-button" onClick={() => { void workspaceQuery.refetch() }}>重试</button></div></main>
-  return <FlowDeskShell workspace={workspaceQuery.data} onMoveDeal={async (id, stage) => { await moveMutation.mutateAsync({ id, stage }) }} onCreateDeal={async (input) => { await createMutation.mutateAsync(input) }} onSignOut={signOut} />
+  return <FlowDeskShell workspace={workspaceQuery.data} onMoveDeal={async (id, stage) => { await moveMutation.mutateAsync({ id, stage }) }} onCreateDeal={async (input) => { await createMutation.mutateAsync(input) }} onCreateCompany={async (input) => { await createCompanyMutation.mutateAsync(input) }} onUpdateCompany={async (id, input) => { await updateCompanyMutation.mutateAsync({ id, input }) }} onDeleteCompany={async (id) => { await deleteCompanyMutation.mutateAsync(id) }} onCreateContact={async (input) => { await createContactMutation.mutateAsync(input) }} onUpdateContact={async (id, input) => { await updateContactMutation.mutateAsync({ id, input }) }} onDeleteContact={async (id) => { await deleteContactMutation.mutateAsync(id) }} onSignOut={signOut} />
 }
 
 function AppContent() {

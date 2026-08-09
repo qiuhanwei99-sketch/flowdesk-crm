@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import App, { FlowDeskShell } from './App'
 
@@ -23,5 +24,18 @@ describe('FlowDesk CRM shell', () => {
       )
       expect(hasAuthState).toBe(true)
     })
+  })
+
+  it('opens customer and contact management forms with validation', async () => {
+    const user = userEvent.setup()
+    render(<FlowDeskShell />)
+
+    await user.click(screen.getByRole('button', { name: '客户公司' }))
+    expect(screen.getByRole('heading', { name: '客户公司' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '新建客户' }))
+    expect(screen.getByRole('dialog', { name: '新建客户公司' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '保存客户' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('客户公司名称至少需要 2 个字符')
   })
 })

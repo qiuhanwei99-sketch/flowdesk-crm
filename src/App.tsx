@@ -29,8 +29,8 @@ import {
 import { AuthPage } from './features/auth/AuthPage'
 import { useAuth } from './features/auth/auth-context'
 import { AuthProvider } from './features/auth/AuthProvider'
-import { createCompany, createContact, createDeal, deleteCompany, deleteContact, updateCompany, updateContact, updateDealStage } from './features/crm/api'
-import { crmStages, stageLabels, type CompanyInput, type ContactInput, type CrmCompany, type CrmContact, type CrmDeal, type CrmStage, type CrmWorkspaceData } from './features/crm/types'
+import { createCompany, createContact, createDeal, createTask, deleteCompany, deleteContact, deleteTask, toggleTaskStatus, updateCompany, updateContact, updateDealStage } from './features/crm/api'
+import { crmStages, stageLabels, type CompanyInput, type ContactInput, type CrmCompany, type CrmContact, type CrmDeal, type CrmStage, type CrmTask, type CrmWorkspaceData, type TaskInput } from './features/crm/types'
 import { useCrmWorkspace } from './features/crm/useCrmWorkspace'
 import './App.css'
 
@@ -100,6 +100,9 @@ export function FlowDeskShell({
   onCreateContact,
   onUpdateContact,
   onDeleteContact,
+  onCreateTask,
+  onToggleTask,
+  onDeleteTask,
 }: {
   workspace?: CrmWorkspaceData
   onMoveDeal?: (dealId: string, stage: CrmStage) => Promise<void>
@@ -111,6 +114,9 @@ export function FlowDeskShell({
   onCreateContact?: (input: ContactInput) => Promise<void>
   onUpdateContact?: (contactId: string, input: ContactInput) => Promise<void>
   onDeleteContact?: (contactId: string) => Promise<void>
+  onCreateTask?: (input: TaskInput) => Promise<void>
+  onToggleTask?: (taskId: string, completed: boolean) => Promise<void>
+  onDeleteTask?: (taskId: string) => Promise<void>
 }) {
   const [activeView, setActiveView] = useState<ViewKey>('dashboard')
   const [previewDeals, setPreviewDeals] = useState<CrmDeal[]>([])
@@ -186,7 +192,7 @@ export function FlowDeskShell({
           {activeView === 'companies' && <CompaniesView companies={workspace.companies} onCreate={onCreateCompany} onUpdate={onUpdateCompany} onDelete={onDeleteCompany} />}
           {activeView === 'contacts' && <ContactsView contacts={workspace.contacts} companies={workspace.companies} onCreate={onCreateContact} onUpdate={onUpdateContact} onDelete={onDeleteContact} />}
           {activeView === 'deals' && <DealsView deals={filteredDeals} onMove={moveDeal} onNewDeal={() => setShowNewDeal(true)} />}
-          {activeView === 'tasks' && <TasksView tasks={workspace.tasks} />}
+          {activeView === 'tasks' && <TasksView tasks={workspace.tasks} companies={workspace.companies} onCreate={onCreateTask} onToggle={onToggleTask} onDelete={onDeleteTask} />}
         </div>
       </main>
       {showNewDeal && <NewDealModal companies={workspace.companies} onClose={() => setShowNewDeal(false)} onCreate={createNewDeal} />}
@@ -228,8 +234,28 @@ function DealsView({ deals, onMove, onNewDeal }: { deals: CrmDeal[]; onMove: (id
   return <><section className="page-heading compact"><div><p className="eyebrow">销售管理</p><h1>销售管道</h1><p className="muted">选择商机阶段会立即保存到当前工作区。</p></div><button className="primary-button" onClick={onNewDeal}><Plus size={17} /> 新建商机</button></section><div className="view-toolbar"><div className="view-tabs"><button className="selected">看板视图</button></div><button className="secondary-button"><Filter size={16} /> 筛选</button></div><div className="kanban-board">{crmStages.map((stage) => <div className="kanban-column" key={stage}><div className="kanban-heading"><span><i className={`column-dot ${toneForStage(stage)}`} />{stageLabels[stage]}</span><em>{deals.filter((deal) => deal.stage === stage).length}</em></div>{deals.filter((deal) => deal.stage === stage).map((deal) => <article className="deal-card" key={deal.id}><div className="deal-card-top"><span className={`deal-dot ${toneForStage(deal.stage)}`} /></div><h3>{deal.title}</h3><p>{deal.company}</p><strong>{currency.format(deal.value)}</strong><div className="deal-card-footer"><span>概率 {deal.probability}% · {formatDate(deal.expectedCloseDate)}</span><select value={deal.stage} aria-label={`移动${deal.title}`} onChange={(event) => { void onMove(deal.id, event.target.value as CrmStage) }}>{crmStages.map((option) => <option key={option} value={option}>{stageLabels[option]}</option>)}</select></div></article>)}</div>)}</div></>
 }
 
-function TasksView({ tasks }: { tasks: CrmWorkspaceData['tasks'] }) {
-  return <><section className="page-heading compact"><div><p className="eyebrow">销售执行</p><h1>跟进任务</h1><p className="muted">按照截止时间排序。</p></div><button className="primary-button"><Plus size={17} /> 新建任务</button></section><div className="task-layout"><div className="panel task-panel"><div className="panel-heading"><div><h2>我的任务</h2><p>来自当前工作区</p></div><button className="secondary-button"><Filter size={16} /> 筛选</button></div><div className="task-list">{tasks.map((task) => <div className={`task-item ${task.status === 'completed' ? 'completed' : ''}`} key={task.id}><button className="check-button" aria-label={`完成${task.title}`}>{task.status === 'completed' ? <CheckCircle2 size={21} /> : <span />}</button><div><strong>{task.title}</strong><span>{task.company ?? '未关联客户'}</span></div><div className="task-meta"><span className={task.priority === 'high' ? 'priority-high' : ''}>{task.priority === 'high' ? '高优先级' : task.priority === 'low' ? '低优先级' : '普通'}</span><time>{formatDate(task.dueAt)}</time></div></div>)}{tasks.length === 0 && <p className="muted">暂无任务</p>}</div></div><div className="panel task-side-panel"><div className="task-side-icon"><CalendarClock size={22} /></div><h2>保持跟进节奏</h2><p>每天完成 3 个高价值跟进动作，销售机会更容易持续向前。</p><div className="mini-stat"><span>任务完成率</span><strong>{tasks.length ? `${Math.round(tasks.filter((task) => task.status === 'completed').length / tasks.length * 100)}%` : '0%'}</strong></div><div className="progress-track"><div className="progress-value progress-76" /></div></div></div></>
+const taskSchema = z.object({
+  title: z.string().trim().min(2, '任务名称至少需要 2 个字符'),
+  companyId: z.string(),
+  dueAt: z.string(),
+  priority: z.enum(['low', 'normal', 'high']),
+})
+
+function TasksView({ tasks, companies, onCreate, onToggle, onDelete }: { tasks: CrmTask[]; companies: CrmCompany[]; onCreate?: (input: TaskInput) => Promise<void>; onToggle?: (id: string, completed: boolean) => Promise<void>; onDelete?: (id: string) => Promise<void> }) {
+  const [creating, setCreating] = useState(false)
+  const [deleting, setDeleting] = useState<CrmTask | null>(null)
+  const [error, setError] = useState('')
+  const toggle = async (task: CrmTask) => { setError(''); try { await onToggle?.(task.id, task.status !== 'completed') } catch (toggleError) { setError(toggleError instanceof Error ? toggleError.message : '任务状态更新失败，请重试。') } }
+  const deleteItem = async () => { if (!deleting) return; setError(''); try { await onDelete?.(deleting.id); setDeleting(null) } catch (deleteError) { setError(deleteError instanceof Error ? deleteError.message : '删除任务失败，请重试。') } }
+  const completion = tasks.length ? Math.round(tasks.filter((task) => task.status === 'completed').length / tasks.length * 100) : 0
+  return <><section className="page-heading compact"><div><p className="eyebrow">销售执行</p><h1>跟进任务</h1><p className="muted">按照截止时间排序，可直接标记完成。</p></div><button className="primary-button" onClick={() => setCreating(true)}><Plus size={17} /> 新建任务</button></section>{error && <p className="workspace-feedback" role="alert">{error}</p>}<div className="task-layout"><div className="panel task-panel"><div className="panel-heading"><div><h2>我的任务</h2><p>来自当前工作区</p></div></div><div className="task-list">{tasks.map((task) => <div className={`task-item ${task.status === 'completed' ? 'completed' : ''}`} key={task.id}><button className="check-button" aria-label={`${task.status === 'completed' ? '重新打开' : '完成'}${task.title}`} onClick={() => { void toggle(task) }}>{task.status === 'completed' ? <CheckCircle2 size={21} /> : <span />}</button><div><strong>{task.title}</strong><span>{task.company ?? '未关联客户'}</span></div><div className="task-meta"><span className={task.priority === 'high' ? 'priority-high' : ''}>{task.priority === 'high' ? '高优先级' : task.priority === 'low' ? '低优先级' : '普通'}</span><time>{formatDate(task.dueAt)}</time><button className="text-button" onClick={() => setDeleting(task)}>删除</button></div></div>)}{tasks.length === 0 && <p className="muted">暂无任务</p>}</div></div><div className="panel task-side-panel"><div className="task-side-icon"><CalendarClock size={22} /></div><h2>保持跟进节奏</h2><p>每天完成 3 个高价值跟进动作，销售机会更容易持续向前。</p><div className="mini-stat"><span>任务完成率</span><strong>{completion}%</strong></div><div className="progress-track"><div className="progress-value" style={{ width: `${completion}%` }} /></div></div></div>{creating && <TaskModal companies={companies} onClose={() => setCreating(false)} onSubmit={async (input) => { await onCreate?.(input); setCreating(false) }} />}{deleting && <ConfirmDeleteDialog title="删除任务" description={`确定删除任务“${deleting.title}”吗？此操作不可撤销。`} onClose={() => setDeleting(null)} onConfirm={deleteItem} />}</>
+}
+
+function TaskModal({ companies, onClose, onSubmit }: { companies: CrmCompany[]; onClose: () => void; onSubmit: (input: TaskInput) => Promise<void> }) {
+  const [pending, setPending] = useState(false)
+  const form = useForm<TaskInput>({ resolver: zodResolver(taskSchema), defaultValues: { title: '', companyId: '', dueAt: '', priority: 'normal' } })
+  const submit = form.handleSubmit(async (input) => { setPending(true); try { await onSubmit(input) } catch (error) { form.setError('root', { message: error instanceof Error ? error.message : '保存失败，请重试。' }) } finally { setPending(false) } })
+  return <CrudModal title="新建任务" onClose={onClose}><form onSubmit={submit}><div className="form-grid"><label>任务名称<input {...form.register('title')} placeholder="例如：跟进客户报价反馈" /></label><label>关联客户<select {...form.register('companyId')}><option value="">暂不关联</option>{companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}</select></label><label>截止日期<input type="date" {...form.register('dueAt')} /></label><label>优先级<select {...form.register('priority')}><option value="high">高优先级</option><option value="normal">普通</option><option value="low">低优先级</option></select></label></div><FormErrors message={form.formState.errors.title?.message ?? form.formState.errors.root?.message} /><ModalActions pending={pending} onClose={onClose} label="保存任务" /></form></CrudModal>
 }
 
 const companySchema = z.object({
@@ -320,10 +346,13 @@ function CrmWorkspace() {
   const createContactMutation = useMutation({ mutationFn: (input: ContactInput) => createContact(session!.user.id, input), onSuccess: refresh })
   const updateContactMutation = useMutation({ mutationFn: ({ id, input }: { id: string; input: ContactInput }) => updateContact(id, input), onSuccess: refresh })
   const deleteContactMutation = useMutation({ mutationFn: deleteContact, onSuccess: refresh })
+  const createTaskMutation = useMutation({ mutationFn: (input: TaskInput) => createTask(session!.user.id, input), onSuccess: refresh })
+  const toggleTaskMutation = useMutation({ mutationFn: ({ id, completed }: { id: string; completed: boolean }) => toggleTaskStatus(id, completed), onSuccess: refresh })
+  const deleteTaskMutation = useMutation({ mutationFn: deleteTask, onSuccess: refresh })
 
   if (workspaceQuery.isLoading) return <main className="auth-screen"><div className="auth-card auth-loading"><div className="brand-mark"><Sparkles size={19} /></div><p>正在准备你的销售工作台...</p></div></main>
   if (workspaceQuery.isError) return <main className="auth-screen"><div className="auth-card auth-setup"><div className="auth-setup-icon"><X size={22} /></div><h1>工作台加载失败</h1><p>{workspaceQuery.error instanceof Error ? workspaceQuery.error.message : '请检查 Supabase 配置后重试。'}</p><button className="primary-button" onClick={() => { void workspaceQuery.refetch() }}>重试</button></div></main>
-  return <FlowDeskShell workspace={workspaceQuery.data} onMoveDeal={async (id, stage) => { await moveMutation.mutateAsync({ id, stage }) }} onCreateDeal={async (input) => { await createMutation.mutateAsync(input) }} onCreateCompany={async (input) => { await createCompanyMutation.mutateAsync(input) }} onUpdateCompany={async (id, input) => { await updateCompanyMutation.mutateAsync({ id, input }) }} onDeleteCompany={async (id) => { await deleteCompanyMutation.mutateAsync(id) }} onCreateContact={async (input) => { await createContactMutation.mutateAsync(input) }} onUpdateContact={async (id, input) => { await updateContactMutation.mutateAsync({ id, input }) }} onDeleteContact={async (id) => { await deleteContactMutation.mutateAsync(id) }} onSignOut={signOut} />
+  return <FlowDeskShell workspace={workspaceQuery.data} onMoveDeal={async (id, stage) => { await moveMutation.mutateAsync({ id, stage }) }} onCreateDeal={async (input) => { await createMutation.mutateAsync(input) }} onCreateCompany={async (input) => { await createCompanyMutation.mutateAsync(input) }} onUpdateCompany={async (id, input) => { await updateCompanyMutation.mutateAsync({ id, input }) }} onDeleteCompany={async (id) => { await deleteCompanyMutation.mutateAsync(id) }} onCreateContact={async (input) => { await createContactMutation.mutateAsync(input) }} onUpdateContact={async (id, input) => { await updateContactMutation.mutateAsync({ id, input }) }} onDeleteContact={async (id) => { await deleteContactMutation.mutateAsync(id) }} onCreateTask={async (input) => { await createTaskMutation.mutateAsync(input) }} onToggleTask={async (id, completed) => { await toggleTaskMutation.mutateAsync({ id, completed }) }} onDeleteTask={async (id) => { await deleteTaskMutation.mutateAsync(id) }} onSignOut={signOut} />
 }
 
 function AppContent() {

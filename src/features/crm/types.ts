@@ -69,9 +69,17 @@ export type CrmTask = {
   id: string
   title: string
   company: string | null
+  companyId: string | null
   dueAt: string | null
   priority: 'low' | 'normal' | 'high'
   status: 'open' | 'completed'
+}
+
+export type TaskInput = {
+  title: string
+  companyId: string
+  dueAt: string
+  priority: 'low' | 'normal' | 'high'
 }
 
 export type CrmWorkspaceData = {

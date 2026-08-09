@@ -1,5 +1,5 @@
 import { supabase } from '../../lib/supabase'
-import type { CompanyInput, ContactInput, CrmStage, CrmWorkspaceData } from './types'
+import type { CompanyInput, ContactInput, CrmStage, CrmWorkspaceData, TaskInput } from './types'
 
 type CompanyRow = {
   id: string
@@ -40,6 +40,7 @@ type ActivityRow = {
 type TaskRow = {
   id: string
   title: string
+  company_id: string | null
   due_at: string | null
   priority: 'low' | 'normal' | 'high'
   status: 'open' | 'completed'
@@ -70,7 +71,7 @@ export async function fetchWorkspaceData(): Promise<CrmWorkspaceData> {
     database.from('contacts').select('id, full_name, job_title, email, phone, company_id, is_primary, companies(name)').order('created_at'),
     database.from('deals').select('id, title, company_id, value, stage, probability, expected_close_date, companies(name)').order('updated_at', { ascending: false }),
     database.from('activities').select('id, type, subject, occurred_at, companies(name)').order('occurred_at', { ascending: false }).limit(4),
-    database.from('tasks').select('id, title, due_at, priority, status, companies(name)').order('due_at', { ascending: true }).limit(8),
+    database.from('tasks').select('id, title, company_id, due_at, priority, status, companies(name)').order('due_at', { ascending: true }).limit(8),
   ])
 
   const failed = [profileResult, companiesResult, contactsResult, dealsResult, activitiesResult, tasksResult].find((result) => result.error)
@@ -113,6 +114,7 @@ export async function fetchWorkspaceData(): Promise<CrmWorkspaceData> {
       id: task.id,
       title: task.title,
       company: relatedCompanyName(task.companies),
+      companyId: task.company_id,
       dueAt: task.due_at,
       priority: task.priority,
       status: task.status,
@@ -181,5 +183,25 @@ export async function updateContact(contactId: string, input: ContactInput) {
 
 export async function deleteContact(contactId: string) {
   const { error } = await client().from('contacts').delete().eq('id', contactId)
+  if (error) throw error
+}
+
+export async function createTask(ownerId: string, input: TaskInput) {
+  const { error } = await client().from('tasks').insert({
+    owner_id: ownerId, title: input.title.trim(), company_id: input.companyId || null,
+    due_at: input.dueAt ? new Date(`${input.dueAt}T09:00:00`).toISOString() : null, priority: input.priority,
+  })
+  if (error) throw error
+}
+
+export async function toggleTaskStatus(taskId: string, completed: boolean) {
+  const { error } = await client().from('tasks').update({
+    status: completed ? 'completed' : 'open', completed_at: completed ? new Date().toISOString() : null,
+  }).eq('id', taskId)
+  if (error) throw error
+}
+
+export async function deleteTask(taskId: string) {
+  const { error } = await client().from('tasks').delete().eq('id', taskId)
   if (error) throw error
 }

@@ -38,4 +38,15 @@ describe('FlowDesk CRM shell', () => {
     await user.click(screen.getByRole('button', { name: '保存客户' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('客户公司名称至少需要 2 个字符')
   })
+
+  it('opens the task form and validates the title', async () => {
+    const user = userEvent.setup()
+    render(<FlowDeskShell />)
+
+    await user.click(screen.getByRole('button', { name: /跟进任务/ }))
+    await user.click(screen.getByRole('button', { name: '新建任务' }))
+    expect(screen.getByRole('dialog', { name: '新建任务' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '保存任务' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('任务名称至少需要 2 个字符')
+  })
 })

@@ -22,6 +22,9 @@ import {
   UsersRound,
   X,
 } from 'lucide-react'
+import { AuthPage } from './features/auth/AuthPage'
+import { useAuth } from './features/auth/auth-context'
+import { AuthProvider } from './features/auth/AuthProvider'
 import './App.css'
 
 type ViewKey = 'dashboard' | 'companies' | 'contacts' | 'deals' | 'tasks'
@@ -60,7 +63,7 @@ const currency = new Intl.NumberFormat('zh-CN', {
   maximumFractionDigits: 0,
 })
 
-function App() {
+export function FlowDeskShell() {
   const [activeView, setActiveView] = useState<ViewKey>('dashboard')
   const [deals, setDeals] = useState(initialDeals)
   const [search, setSearch] = useState('')
@@ -233,6 +236,18 @@ function NewDealModal({ onClose, onCreate }: { onClose: () => void; onCreate: (d
   const [company, setCompany] = useState('')
   const [value, setValue] = useState('')
   return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="new-deal-title"><div className="modal-heading"><div><p className="eyebrow">销售管道</p><h2 id="new-deal-title">新建商机</h2></div><button className="icon-button" onClick={onClose} aria-label="关闭"><X size={18} /></button></div><div className="form-grid"><label>商机名称<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="例如：年度系统采购项目" /></label><label>客户公司<input value={company} onChange={(event) => setCompany(event.target.value)} placeholder="选择或输入客户公司" /></label><label>预计金额<input value={value} onChange={(event) => setValue(event.target.value)} placeholder="0" inputMode="numeric" /></label><label>销售阶段<select defaultValue="新线索"><option>新线索</option><option>已确认</option><option>方案报价</option><option>商务谈判</option></select></label></div><div className="modal-actions"><button className="secondary-button" onClick={onClose}>取消</button><button className="primary-button" disabled={!title || !company} onClick={() => onCreate({ id: Date.now(), title, company, value: Number(value) || 0, stage: '新线索', owner: '林然', due: '待安排', tone: 'blue' })}>创建商机</button></div></div></div>
+}
+
+function AppContent() {
+  const { session, loading } = useAuth()
+
+  if (loading) return <main className="auth-screen"><div className="auth-card auth-loading"><div className="brand-mark"><Sparkles size={19} /></div><p>正在连接 FlowDesk...</p></div></main>
+  if (!session) return <AuthPage />
+  return <FlowDeskShell />
+}
+
+function App() {
+  return <AuthProvider><AppContent /></AuthProvider>
 }
 
 export default App
